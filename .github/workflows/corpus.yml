@@ -1,0 +1,21 @@
+name: Frozen corpus benchmark
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_benchmark.py -v
+      - run: python -m adversarial_engine.benchmark --output corpus.json
+      - run: python -m adversarial_engine.benchmark --output corpus-replay.json
+      - run: cmp corpus.json corpus-replay.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frozen-corpus-benchmark
+          path: corpus.json
