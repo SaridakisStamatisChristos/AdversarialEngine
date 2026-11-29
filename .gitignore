@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+report.json
+report.html
+smoke.json
+smoke.html
+scale.json
