@@ -1,0 +1,21 @@
+name: Fixed aggregate defensive diagnostics
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  defensive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_defensive.py -v
+      - run: python -m adversarial_engine.defensive --output defensive.json
+      - run: python -m adversarial_engine.defensive --output defensive-replay.json
+      - run: cmp defensive.json defensive-replay.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixed-aggregate-defensive-diagnostics
+          path: defensive.json
