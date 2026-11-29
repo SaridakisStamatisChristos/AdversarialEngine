@@ -1,0 +1,21 @@
+name: Statistical inference verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_inference.py -v
+      - run: python -m adversarial_engine.inference > inference.json
+      - run: python -m adversarial_engine.inference > replay.json
+      - run: cmp inference.json replay.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: statistical-inference-examples
+          path: inference.json
