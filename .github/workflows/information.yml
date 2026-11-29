@@ -1,0 +1,21 @@
+name: Information theory verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  information:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_information.py -v
+      - run: python -m adversarial_engine.information > information.json
+      - run: python -m adversarial_engine.information > replay.json
+      - run: cmp information.json replay.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: information-theory-examples
+          path: information.json
