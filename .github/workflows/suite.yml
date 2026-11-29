@@ -1,0 +1,22 @@
+name: Scientific bundle verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_suite.py -v
+      - run: python -m adversarial_engine.suite build bundle --sessions 10000 --replicates 20
+      - run: python -m adversarial_engine.suite verify bundle
+      - run: python -m adversarial_engine.suite build replay --sessions 10000 --replicates 20
+      - run: diff -r bundle replay
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scientific-evidence-bundle
+          path: bundle/
