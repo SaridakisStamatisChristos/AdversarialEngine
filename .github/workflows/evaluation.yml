@@ -1,0 +1,21 @@
+name: Replicated scientific evaluation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  evaluation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_evaluation.py -v
+      - run: python -m adversarial_engine.evaluation --sessions 10000 --replicates 20 --seed 42 --output replicated.json
+      - run: python -m adversarial_engine.evaluation --sessions 10000 --replicates 20 --seed 42 --output replay.json
+      - run: cmp replicated.json replay.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: replicated-evaluation
+          path: replicated.json
