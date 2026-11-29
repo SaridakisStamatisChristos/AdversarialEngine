@@ -1,0 +1,3 @@
+# Engineering instructions
+
+Maintain the offline-only fictional-data boundary in docs/CONTRACT.md. No live search, external traffic generation, browser/proxy/identity integration or evasion workflows. Prefer a reference implementation, independent oracle tests, deterministic seeds, bounded resource use and paired evaluation. Never treat a green test as evidence of external ranking effectiveness. Before modifying core semantics, update contracts and test fixtures. Run python -m unittest discover -s tests -v and the documented CLI smoke. Record actual CI evidence; do not manufacture readiness, benchmark or SOTA claims. Preserve the user's licensing decision; do not add a license without authorization.
