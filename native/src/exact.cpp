@@ -100,6 +100,28 @@ bool less(const Rational& a, const Rational& b) {
     return a.numerator()*b.denominator() < b.numerator()*a.denominator();
 }
 }
+std::array<Rational,4> summarize_four(std::span<const Tick> values) {
+    auto xs = sorted_sample(values);
+    const auto n = xs.size();
+    const auto average = average_range(xs);
+    const auto center = midpoint(xs[(n-1)/2],xs[n/2]);
+    const auto q1 = quantile_sorted(xs,1,4);
+    const auto q3 = quantile_sorted(xs,3,4);
+    const Rational iqr(q3.numerator()*q1.denominator()-q1.numerator()*q3.denominator(),
+                       q1.denominator()*q3.denominator());
+    const Tick center2 = xs[(n-1)/2]+xs[n/2];
+    // All order statistics have been consumed. Reuse scratch for doubled deviations.
+    for (Tick& x : xs) {
+        const Tick d = 2*x-center2;
+        x = d < 0 ? -d : d;
+    }
+    const auto middle = xs.begin()+static_cast<std::ptrdiff_t>(n/2);
+    std::nth_element(xs.begin(),middle,xs.end());
+    const Tick upper = *middle;
+    const Tick lower = n%2 == 0 ? *std::max_element(xs.begin(),middle) : upper;
+    const Rational mad(Integer(lower)+upper,Integer(4)*scale);
+    return {average,center,mad,iqr};
+}
 Rational median_absolute_deviation(std::span<const Tick> values) {
     const auto xs = sorted_sample(values);
     const auto n = xs.size();

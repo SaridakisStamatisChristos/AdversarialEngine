@@ -33,6 +33,8 @@ SINGLE = {
 
 def reference(op, ticks, params):
     xs = [Fraction(x, SCALE) for x in ticks]
+    if op == "summary":
+        return tuple(f(xs) for f in SCALAR.values())
     if op in SCALAR:
         return SCALAR[op](xs)
     if op in SINGLE:
@@ -78,6 +80,7 @@ class Differential(unittest.TestCase):
             for ticks in product((-3, 0, 5), repeat=n):
                 xs = [Fraction(x, SCALE) for x in ticks]
                 center = statistics.median(xs)
+                self.compare("summary", ticks)
                 self.compare("mean", ticks, independent=statistics.mean(xs))
                 self.compare("median", ticks, independent=center)
                 self.compare("mad", ticks, independent=statistics.median(abs(x-center) for x in xs))
@@ -115,7 +118,7 @@ class Differential(unittest.TestCase):
             cases.append([rng.choice((-MAX_TICK, MAX_TICK, rng.randint(-MAX_TICK,MAX_TICK))) for _ in range(n)])
         for xs in cases:
             n = len(xs)
-            for op in SCALAR:
+            for op in (*SCALAR, "summary"):
                 self.compare(op, xs)
             for p in ((0,1),(1,1),(1,1000000),(999999,1000000),(1,7),(2000000,4000000)):
                 self.compare("quantile", xs, *p)
@@ -130,7 +133,7 @@ class Differential(unittest.TestCase):
             self.compare("majority_interval", xs, -1, 1)
 
     def test_invalid_domain_agreement(self):
-        for op in SCALAR:
+        for op in (*SCALAR, "summary"):
             for xs in ([], [MAX_TICK+1], [-MAX_TICK-1]):
                 self.compare(op, xs)
         xs = [0, 2, 4, 100]
@@ -164,6 +167,8 @@ class Differential(unittest.TestCase):
         self.compare("mean",[-MAX_TICK]*n)
         self.compare("mad",[-MAX_TICK, MAX_TICK]*(n//2))
         self.compare("mean",[0]*(n+1))
+        self.compare("summary",[0]*(n+1))
+        self.compare("summary",[-MAX_TICK,MAX_TICK]*(n//2))
 
 
 if __name__ == "__main__":

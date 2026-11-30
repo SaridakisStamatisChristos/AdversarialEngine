@@ -59,7 +59,7 @@ int main(int argc, char**) {
         if (reader.token() != "AE1") throw std::invalid_argument("unsupported protocol");
         const auto operation = reader.token();
         const bool scalar = operation == "mean" || operation == "median" ||
-                            operation == "mad" || operation == "iqr";
+                            operation == "mad" || operation == "iqr" || operation == "summary";
         const bool one = operation == "trimmed_mean" || operation == "winsorized_mean" ||
                          operation == "block_means" || operation == "median_of_means" ||
                          operation == "median_retained" || operation == "mean_retained";
@@ -83,6 +83,12 @@ int main(int argc, char**) {
         else if (operation == "trimmed_mean") result = ae::trimmed_mean(values,a).str();
         else if (operation == "winsorized_mean") result = ae::winsorized_mean(values,a).str();
         else if (operation == "median_of_means") result = ae::median_of_means(values,a).str();
+        else if (operation == "summary") {
+            for (const auto& q : ae::summarize_four(values)) {
+                if (!result.empty()) result += ' ';
+                result += q.str();
+            }
+        }
         else if (operation == "block_means") {
             for (const auto& q : ae::block_means(values,a)) {
                 if (!result.empty()) result += ' ';
