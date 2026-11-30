@@ -1,0 +1,24 @@
+name: Evidence portability verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  portability:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.11', '3.12', '3.13']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -p test_studio_evidence.py -v
+      - run: python -m adversarial_engine.studio.evidence export e5 docs/evidence/E5-paired-observed.json portable.json
+      - run: python -m adversarial_engine.studio.evidence import portable.json imported.json
+      - run: python -m adversarial_engine.studio.evidence csv e5 docs/evidence/E5-paired-observed.json timings.csv
+      - run: python -m adversarial_engine.studio.evidence html e5 docs/evidence/E5-paired-observed.json inspection.html
+      - run: python -c "from pathlib import Path; assert Path('portable.json').read_bytes()==Path('imported.json').read_bytes()"
