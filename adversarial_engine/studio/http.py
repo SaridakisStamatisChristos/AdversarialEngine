@@ -7,6 +7,7 @@ import re
 import secrets
 import socket
 import sys
+from threading import Timer
 from .contracts import JobError, SCOPE, decode, encode
 from .jobs import Jobs
 from .registry import CAPABILITIES
@@ -18,6 +19,7 @@ from . import evidence
 ASSETS = Path(__file__).with_name("assets")
 ROOT = Path(__file__).resolve().parents[2]
 MAX_REQUEST = 4096
+CONNECTION_IO_SECONDS = 30
 ID = re.compile(r"[a-f0-9]{32}")
 STATIC = {"/":("index.html","text/html; charset=utf-8"),
           "/app.js":("app.js","text/javascript; charset=utf-8"),
@@ -26,6 +28,7 @@ STATIC = {"/":("index.html","text/html; charset=utf-8"),
 
 class LocalServer(HTTPServer):
     allow_reuse_address = False
+    connection_io_seconds = CONNECTION_IO_SECONDS
 
     def __init__(self, port, jobs, native_available=False, records=None):
         self.records=records
@@ -41,6 +44,26 @@ class LocalServer(HTTPServer):
         sock,address = super().get_request()
         sock.settimeout(5)
         return sock,address
+
+    def finish_request(self, request, client_address):
+        # Inactivity alone permits indefinitely drip-fed requests. A watchdog
+        # closes both directions after a total connection I/O budget. This is
+        # not a CPU deadline: synchronous validation can still finish afterward.
+        def expire():
+            try:
+                request.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+        timer=Timer(self.connection_io_seconds,expire)
+        timer.daemon=True
+        timer.start()
+        try:
+            super().finish_request(request,client_address)
+        finally:
+            # Join before socket disposal; no late shutdown of a reused handle.
+            timer.cancel()
+            timer.join()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -64,11 +87,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy",
                          "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         self.send_header("Connection","close")
-        self.end_headers()
         try:
+            self.end_headers()
             self.wfile.write(raw)
-        except (BrokenPipeError,ConnectionResetError,TimeoutError):
-            pass
+        except OSError:
+            # Client disconnected or connection I/O deadline expired. Do not
+            # attempt a second response or roll back a completed publication.
+            self.close_connection=True
 
     def reply(self,status,data):
         self.send_data(status,encode(data),"application/json; charset=utf-8")

@@ -45,10 +45,10 @@ def _run(args, payload, timeout, cancel):
                     raise Cancelled("cancelled")
                 if os.fstat(output.fileno()).st_size > MAX_OUTPUT+64 or os.fstat(errors.fileno()).st_size > 65536:
                     raise JobError("worker output limit exceeded")
-                if process.poll() is not None:
-                    break
                 if time.monotonic() >= deadline:
                     raise JobError("worker timeout")
+                if process.poll() is not None:
+                    break
                 cancel.wait(0.025)
             if process.returncode:
                 raise JobError("worker failed")

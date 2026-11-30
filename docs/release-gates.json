@@ -44,6 +44,7 @@
     "release_tag": "not authorized by G1"
   },
   "additional_workflows": [
-    "adversarial.yml"
+    "adversarial.yml",
+    "reliability.yml"
   ]
 }
