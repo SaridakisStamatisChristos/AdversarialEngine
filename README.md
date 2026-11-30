@@ -18,3 +18,11 @@ Experiments share the same random draws between clean and corrupted conditions; 
 No runtime dependencies, GPU, accounts or network access required. The initial reference implementation is sequential. The one-million-session command is a workload target, not a performance claim.
 
 See [contracts](docs/CONTRACT.md), [methodology](docs/METHODOLOGY.md), and [evidence ledger](docs/EVIDENCE.md).
+
+## Local Research Studio (F2/F3 candidate)
+
+```sh
+python -m adversarial_engine.studio.http --port 8765
+```
+
+Open the printed loopback address. Optional `--workspace` selects a local experiment database directory; `--native-binary` explicitly configures a trusted compiled native executable. Completed experiments are persisted without overwrite, can be reopened, compared when compatible, and rerun as new records. See [F2 interface](docs/CAMPAIGN_F2.md) and [F3 records](docs/CAMPAIGN_F3.md). No runtime network resources or additional dependencies.

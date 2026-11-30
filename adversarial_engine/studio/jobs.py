@@ -1,10 +1,16 @@
 """Single-worker bounded local queue, with explicit terminal outcomes."""
 from collections import OrderedDict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+import time
 from threading import Condition, Event, Thread
 from uuid import uuid4
 from .contracts import Cancelled, JobError, Result, MAX_OUTPUT
 from .registry import validate
+
+def utc():
+    return datetime.now(timezone.utc).isoformat()
+
 
 TERMINAL = frozenset(("completed","failed","cancelled"))
 MAX_ACTIVE = 8
@@ -18,10 +24,13 @@ class _Job:
     status: str = "queued"
     result: object = None
     error: str | None = None
+    submitted: str = field(default_factory=utc)
+    record_id: str | None = None
 
 
 class Jobs:
-    def __init__(self, service):
+    def __init__(self, service, records=None):
+        self._store = records
         self._service = service
         self._condition = Condition()
         self._records = OrderedDict()
@@ -53,7 +62,8 @@ class Jobs:
         with self._condition:
             j = self._records[job_id]
             return {"status":j.status,"fingerprint":j.request.fingerprint,
-                    "backend":j.request.backend,"result":j.result,"error":j.error}
+                    "backend":j.request.backend,"result":j.result,"error":j.error,
+                    "record_id":j.record_id}
 
     def cancel(self, job_id):
         with self._condition:
@@ -76,6 +86,8 @@ class Jobs:
                 job_id = self._queue.popleft()
                 j = self._records[job_id]
                 j.status = "running"
+                started = utc()
+                start_ns = time.monotonic_ns()
             result = None
             try:
                 result = self._service.execute(j.request.payload(),j.cancel)
@@ -89,9 +101,17 @@ class Jobs:
                 state,error = "failed",str(exc)
             except Exception:
                 state,error = "failed","internal job failure"
+            elapsed = time.monotonic_ns()-start_ns
+            finished = utc()
             with self._condition:
                 if j.cancel.is_set():
                     state,error = "cancelled",None
+                if state=="completed" and self._store is not None:
+                    try:
+                        self._store.save(job_id,j.request,result,j.submitted,started,finished,elapsed)
+                        j.record_id=job_id
+                    except Exception:
+                        state,error="failed","durable experiment publication failed"
                 j.status,j.error = state,error
                 j.result = result if state == "completed" else None
                 self._condition.notify_all()

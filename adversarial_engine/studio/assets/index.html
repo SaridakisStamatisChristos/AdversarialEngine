@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AdversarialEngine | Research Studio</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<body>
+<header><p class="eyebrow">ADVERSARIAL ENGINE / LOCAL LAB</p><h1>Research Studio</h1><p>Offline fictional research. Exact numerical evidence. No external service integration.</p></header>
+<nav aria-label="Studio sections">
+<button data-view="overview" aria-current="page">Overview</button>
+<button data-view="experiments">Experiments</button>
+<button data-view="mathematics">Mathematics</button>
+<button data-view="robust">Robust statistics</button>
+<button data-view="benchmarks">Native benchmarks</button>
+<button data-view="evidence">Evidence</button>
+<button data-view="settings">Settings</button>
+</nav>
+<main>
+<p id="notice" role="status" aria-live="polite"></p>
+<section id="overview" class="view"><h2>Overview</h2><p>Run validated research operations on fixed fictional inputs. Python is the reference backend; native acceleration is explicit and optional.</p><div id="capabilities" class="tiles"></div></section>
+<section id="experiments" class="view" hidden><h2>Experiments</h2>
+<form id="run-form"><label>Operation<select id="operation"></select></label><label>Backend<select id="backend"></select></label><div id="parameters" class="fields"></div><button type="submit">Run experiment</button></form>
+<h3>Saved experiments</h3><button id="refresh-records">Refresh records</button><div id="records" class="scroll"></div><h3>Compare saved experiments</h3><label>Left record<select id="compare-left"></select></label><label>Right record<select id="compare-right"></select></label><button id="compare">Compare</button><p id="compare-status" role="status"></p><div class="comparison"><pre id="left-result" tabindex="0"></pre><pre id="right-result" tabindex="0"></pre></div><h3>Active jobs</h3><div id="jobs"></div><h3>Result</h3><p id="result-meta"></p><pre id="result" tabindex="0">No result selected.</pre></section>
+<section id="mathematics" class="view" hidden><h2>Mathematics</h2><p>Fixed information theory, inference, measurement quality and calibration evidence.</p><button data-operation="mathematics">Open mathematical experiment</button></section>
+<section id="robust" class="view" hidden><h2>Robust statistics</h2><p>Exact descriptive and robust estimator comparisons on fictional measurements.</p><button data-operation="robust_statistics">Open robust evidence experiment</button> <button data-operation="measurement_summary">Open exact summary experiment</button></section>
+<section id="benchmarks" class="view" hidden><h2>Native benchmarks</h2><p>Observed paired evidence; one hosted runner, four exact statistical operations. Not a universal speed claim.</p><button id="load-benchmarks">Load verified benchmark ledger</button><div class="scroll"><table><caption>Median kernel timings (milliseconds)</caption><thead><tr><th>Workload</th><th>Serial</th><th>Fused</th><th>Ratio</th></tr></thead><tbody id="benchmark-rows"></tbody></table></div><canvas id="chart" width="640" height="250" role="img" aria-label="Native serial-to-fused kernel speedup; exact values in preceding table"></canvas></section>
+<section id="evidence" class="view" hidden><h2>Evidence</h2><p>Generate canonical evidence using the scientific bundle or mathematical and robust evidence operations. Durable library adapters are a separate stage.</p><button data-operation="scientific_bundle">Open scientific bundle experiment</button></section>
+<section id="settings" class="view" hidden><h2>Settings</h2><p id="backend-status">Checking local backend configuration…</p><p>Only the launching local owner can configure a native executable. No silent fallback, remote requests, accounts or tracking.</p></section>
+</main><footer>Local-only research · unsigned evidence is not proof of authenticity or external validity.</footer>
+</body></html>
