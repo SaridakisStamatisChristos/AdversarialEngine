@@ -1,10 +1,9 @@
 """Local CLI adapter for the same validated studio service."""
 import argparse
-import json
 import sys
 from .registry import CAPABILITIES
 from .service import Service
-from .contracts import JobError
+from .contracts import JobError, decode
 
 
 def main():
@@ -18,7 +17,7 @@ def main():
         if len(a.parameters)>4096:
             raise ValueError("parameters too large")
         r = Service(a.native_binary).execute({"schema":1,"operation":a.operation,
-                                               "backend":a.backend,"parameters":json.loads(a.parameters)})
+                                               "backend":a.backend,"parameters":decode(a.parameters)})
         sys.stdout.buffer.write(r.data)
         return 0
     except (ValueError,JobError,OSError) as exc:

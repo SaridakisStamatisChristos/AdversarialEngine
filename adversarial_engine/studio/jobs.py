@@ -3,7 +3,7 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass
 from threading import Condition, Event, Thread
 from uuid import uuid4
-from .contracts import Cancelled, JobError
+from .contracts import Cancelled, JobError, Result, MAX_OUTPUT
 from .registry import validate
 
 TERMINAL = frozenset(("completed","failed","cancelled"))
@@ -79,7 +79,8 @@ class Jobs:
             result = None
             try:
                 result = self._service.execute(j.request.payload(),j.cancel)
-                if result.fingerprint != j.request.fingerprint or result.backend != j.request.backend:
+                if (not isinstance(result,Result) or not result.data or len(result.data)>MAX_OUTPUT or
+                    result.fingerprint != j.request.fingerprint or result.backend != j.request.backend):
                     raise JobError("worker identity mismatch")
                 state,error = "completed",None
             except Cancelled:

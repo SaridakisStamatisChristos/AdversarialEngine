@@ -34,10 +34,26 @@ class Result:
     kind: str
     verification: str
     data: bytes
+    backend_version: str
 
     @property
     def digest(self):
         return hashlib.sha256(self.data).hexdigest()
+
+
+def decode(raw):
+    def pairs(items):
+        result = {}
+        for k,v in items:
+            if k in result:
+                raise ValueError("duplicate JSON field")
+            result[k] = v
+        return result
+
+    def nonfinite(_):
+        raise ValueError("nonfinite JSON value")
+
+    return json.loads(raw, object_pairs_hook=pairs, parse_constant=nonfinite)
 
 
 class JobError(RuntimeError):

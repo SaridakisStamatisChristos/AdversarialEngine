@@ -1,12 +1,15 @@
 """Transport-independent bounded execution. Trusted local configuration only."""
 from pathlib import Path
 import json
+import os
+import platform
 import subprocess
 import sys
 import tempfile
 import time
 from threading import Event
-from .contracts import MAX_OUTPUT, Cancelled, JobError, Result
+from .. import __version__
+from .contracts import MAX_OUTPUT, Cancelled, JobError, Result, decode
 from .registry import CAPABILITIES, validate
 from .worker import MEASUREMENTS, measurement, measurement_data
 
@@ -40,7 +43,7 @@ def _run(args, payload, timeout, cancel):
             while True:
                 if cancel.is_set():
                     raise Cancelled("cancelled")
-                if output.seek(0,2) > MAX_OUTPUT+64 or errors.seek(0,2) > 65536:
+                if os.fstat(output.fileno()).st_size > MAX_OUTPUT+64 or os.fstat(errors.fileno()).st_size > 65536:
                     raise JobError("worker output limit exceeded")
                 if process.poll() is not None:
                     break
@@ -51,7 +54,7 @@ def _run(args, payload, timeout, cancel):
                 raise JobError("worker failed")
             output.seek(0)
             raw = output.read(MAX_OUTPUT+65)
-            if len(raw) > MAX_OUTPUT+64 or errors.seek(0,2):
+            if len(raw) > MAX_OUTPUT+64 or os.fstat(errors.fileno()).st_size:
                 raise JobError("invalid worker output")
             return raw
         finally:
@@ -88,11 +91,12 @@ class Service:
             if not sep or header != expected or not data or len(data)>MAX_OUTPUT:
                 raise JobError("incomplete or invalid worker result")
             try:
-                if type(json.loads(data)) is not dict:
+                if type(decode(data)) is not dict:
                     raise ValueError("not an object")
             except (ValueError,RecursionError) as exc:
                 raise JobError("invalid worker JSON") from exc
             verification = header.decode("ascii")
         if cancel.is_set():
             raise Cancelled("cancelled")
-        return Result(req.fingerprint,req.backend,cap.kind,verification,data)
+        version = 'AE1' if req.backend == 'native' else __version__ + '/Python ' + platform.python_version()
+        return Result(req.fingerprint,req.backend,cap.kind,verification,data,version)
