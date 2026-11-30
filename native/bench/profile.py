@@ -1,4 +1,4 @@
-"""Frozen offline E4 baseline: exact kernel and end-to-end measurements."""
+"""Frozen offline E5 paired exact-kernel and end-to-end measurements."""
 from __future__ import annotations
 
 import argparse
@@ -69,9 +69,10 @@ def stats(raw):
 def kernel_trials(binary, payload, expected):
     lines = process(binary, payload).decode("ascii").splitlines()
     seen = set()
-    raw = {name: [] for name in (*OPS, "serial")}
+    raw = {name: [] for name in (*OPS, "serial", "summary")}
     expected_by_op = {op: [q] for op, q in zip(OPS, expected)}
     expected_by_op["serial"] = expected
+    expected_by_op["summary"] = expected
     for line in lines:
         op, t, ns, *out = line.split()
         trial, elapsed = int(t), int(ns)
@@ -94,8 +95,12 @@ def measure_case(bench, cli, name, n, pattern):
     expected = [wire(f(values)) for f in OPS.values()]
     python_raw = []
     cli_raw = []
+    summary_cli_raw = []
     # Inputs constructed outside timed intervals; every output checked after timing.
     requests = [(f"AE1 {op} ".encode("ascii") + payload) for op in OPS]
+    summary_request = b"AE1 summary " + payload
+    scalar_expected = [f"OK {q}\n".encode("ascii") for q in expected]
+    summary_expected = ("OK " + " ".join(expected) + "\n").encode("ascii")
     for trial in range(-1, REPETITIONS):
         start = time.perf_counter_ns()
         out = [f(values) for f in OPS.values()]
@@ -104,23 +109,28 @@ def measure_case(bench, cli, name, n, pattern):
             raise ValueError("Python exact result changed")
         if trial >= 0:
             python_raw.append(elapsed)
-        start = time.perf_counter_ns()
-        outputs = [process(cli, req) for req in requests]
-        elapsed = time.perf_counter_ns()-start
-        if outputs != [f"OK {q}\n".encode("ascii") for q in expected]:
-            raise ValueError("native CLI result differs")
-        if trial >= 0:
-            cli_raw.append(elapsed)
+        for variant in (("scalar", "summary") if trial%2 == 0 else ("summary", "scalar")):
+            start = time.perf_counter_ns()
+            if variant == "scalar":
+                outputs = [process(cli, req) for req in requests]
+            else:
+                outputs = [process(cli, summary_request)]
+            elapsed = time.perf_counter_ns()-start
+            if outputs != (scalar_expected if variant == "scalar" else [summary_expected]):
+                raise ValueError(f"native CLI result differs: {variant}")
+            if trial >= 0:
+                (cli_raw if variant == "scalar" else summary_cli_raw).append(elapsed)
     native = kernel_trials(bench, payload, expected)
     correctness = {"case": name, "n": n, "pattern": pattern,
                    "input_sha256": hashlib.sha256(payload).hexdigest(),
                    "exact": dict(zip(OPS, expected)),
-                   "verified_native_kernel_trials": (len(OPS)+1)*(REPETITIONS+1),
-                   "verified_cli_calls": len(OPS)*(REPETITIONS+1),
+                   "verified_native_kernel_trials": (len(OPS)+2)*(REPETITIONS+1),
+                   "verified_cli_calls": (len(OPS)+1)*(REPETITIONS+1),
                    "verified_python_batches": REPETITIONS+1}
     timings = {"case": name, "native_kernel": native,
                "python_four_scalar_api_calls": stats(python_raw),
-               "native_four_cli_processes": stats(cli_raw)}
+               "native_four_cli_processes": stats(cli_raw),
+               "native_one_summary_cli_process": stats(summary_cli_raw)}
     return correctness, timings
 
 
@@ -166,11 +176,12 @@ def main():
         correctness.append(c)
         timings.append(t)
         print(json.dumps({"case": c["case"], "n": c["n"], "timings": t}, sort_keys=True), flush=True)
-    write_json(args.output/"correctness.json", {"schema": 1, "seed": SEED,
+    write_json(args.output/"correctness.json", {"schema": 2, "seed": SEED,
                "source_tree": tree, "cases": correctness, "scope": "Offline fictional numerical grids"})
-    write_json(args.output/"timings.json", {"schema": 1, "metadata": metadata,
+    write_json(args.output/"timings.json", {"schema": 2, "metadata": metadata,
                "seed": SEED, "warmups": 1, "repetitions": REPETITIONS,
-               "cases": timings, "limitations": "Single host; observational; native CLI includes process startup, parsing and output. Python and native kernel API timing exclude input construction; no universal speedup or SOTA claim."})
+               "comparison_order": "alternate serial/summary by trial parity",
+               "cases": timings, "limitations": "Single host; observational; native CLI includes process startup, parsing and output. Python and native kernel API timing exclude input construction; four scalar calls vs one fused four-statistic call; no universal speedup or SOTA claim."})
     print("ALL EXACT RESULTS VERIFIED", flush=True)
 
 

@@ -63,7 +63,14 @@ int main() {
             measure("median",trial,[&] { return std::array{ae::median(x)}; });
             measure("mad",trial,[&] { return std::array{ae::median_absolute_deviation(x)}; });
             measure("iqr",trial,[&] { return std::array{ae::interquartile_range(x)}; });
-            measure("serial",trial,[&] { return serial(x); });
+            // Alternate order to limit systematic first/second-position effects.
+            if (trial%2 == 0) {
+                measure("serial",trial,[&] { return serial(x); });
+                measure("summary",trial,[&] { return ae::summarize_four(x); });
+            } else {
+                measure("summary",trial,[&] { return ae::summarize_four(x); });
+                measure("serial",trial,[&] { return serial(x); });
+            }
         }
         return std::cout ? 0 : 1;
     } catch (const std::exception& e) {
