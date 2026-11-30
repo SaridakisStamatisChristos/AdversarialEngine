@@ -1,0 +1,23 @@
+name: Robust evidence and independent crosschecks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  robust-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_robust_crosscheck.py -v
+      - run: python -m unittest discover -s tests -p test_robust_suite.py -v
+      - run: python -m adversarial_engine.robust_suite build robust-evidence.json
+      - run: python -m adversarial_engine.robust_suite verify robust-evidence.json
+      - run: python -m adversarial_engine.robust_suite build replay.json
+      - run: cmp robust-evidence.json replay.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: robust-evidence
+          path: robust-evidence.json
