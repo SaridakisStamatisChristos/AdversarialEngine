@@ -5,6 +5,8 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace ae {
 // Fixed storage and checked operations. 256 magnitude bits are ample for
@@ -36,4 +38,14 @@ private:
 void validate(std::span<const Tick> values);
 [[nodiscard]] Rational mean(std::span<const Tick> values);
 [[nodiscard]] Rational median(std::span<const Tick> values);
+[[nodiscard]] Rational median_absolute_deviation(std::span<const Tick> values);
+[[nodiscard]] Rational quantile(std::span<const Tick> values, Tick numerator, Tick denominator);
+[[nodiscard]] Rational interquartile_range(std::span<const Tick> values);
+[[nodiscard]] Rational trimmed_mean(std::span<const Tick> values, Tick trim);
+[[nodiscard]] Rational winsorized_mean(std::span<const Tick> values, Tick trim);
+[[nodiscard]] std::vector<Rational> block_means(std::span<const Tick> values, Tick blocks);
+[[nodiscard]] Rational median_of_means(std::span<const Tick> values, Tick blocks);
+[[nodiscard]] std::pair<Rational, Rational> median_retained_enclosure(std::span<const Tick> values, Tick deleted);
+[[nodiscard]] std::pair<Rational, Rational> retained_mean_enclosure(std::span<const Tick> values, Tick deleted);
+[[nodiscard]] bool majority_interval(std::span<const Tick> values, Tick lower, Tick upper);
 }
