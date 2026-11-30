@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import re
 import secrets
+import socket
 import sys
 from .contracts import JobError, SCOPE, decode, encode
 from .jobs import Jobs
@@ -100,6 +101,7 @@ class Handler(BaseHTTPRequestHandler):
         if not 1<=n<=MAX_REQUEST:
             raise ValueError("request exceeds limit")
         raw = self.rfile.read(n)
+        self._body_read = len(raw)
         if len(raw)!=n:
             raise ValueError("incomplete body")
         data = decode(raw.decode("utf-8"))
@@ -158,7 +160,27 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,OSError,RecursionError):
             self.reply(400,{"error":"invalid request or unavailable data"})
 
+    def reject_post(self,status,message):
+        # A TCP close with unread request data can reset the connection on
+        # Windows. Consume only a bounded, unambiguous declared body, never
+        # parse or execute it. Larger/malformed framing is closed immediately.
+        lengths = self.headers.get_all("Content-Length",[])
+        if (len(lengths)==1 and self.headers.get_all("Transfer-Encoding",[])==[]
+                and re.fullmatch(r"[0-9]{1,4}",lengths[0])):
+            remaining = int(lengths[0])-self._body_read
+            if 0 < remaining <= MAX_REQUEST+1:
+                try:
+                    self.rfile.read(remaining)
+                except (OSError,ValueError):
+                    pass
+        try:
+            self.reply(status,{"error":message})
+            self.connection.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
     def do_POST(self):
+        self._body_read = 0
         try:
             self.guard(write=True)
             data=self.body()
@@ -174,13 +196,13 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.reply(404,{"error":"unknown route"})
         except PermissionError:
-            self.reply(403,{"error":"request forbidden"})
+            self.reject_post(403,"request forbidden")
         except KeyError:
-            self.reply(404,{"error":"unknown job"})
+            self.reject_post(404,"unknown job or record")
         except JobError as exc:
-            self.reply(409,{"error":str(exc)})
+            self.reject_post(409,str(exc))
         except (ValueError,OSError,RecursionError):
-            self.reply(400,{"error":"invalid request"})
+            self.reject_post(400,"invalid request")
 
 
 def main():

@@ -1,4 +1,5 @@
 """Local HTTP boundaries and durable experiment acceptance."""
+from contextlib import closing
 import hashlib
 import http.client
 import json
@@ -60,7 +61,7 @@ class Workspace(unittest.TestCase):
         self.assertTrue(reopened.compare(a,b)["identical"])
         self.assertFalse(reopened.compare(a,c)["compatible"])
         self.assertEqual(reopened.rerun_request(a),validate(req()).payload())
-        with sqlite3.connect(reopened.path) as db:
+        with closing(sqlite3.connect(reopened.path)) as db, db:
             with self.assertRaises(sqlite3.IntegrityError):
                 db.execute("UPDATE records SET data=? WHERE id=?",(b"bad",a))
             with self.assertRaises(sqlite3.IntegrityError):
@@ -149,6 +150,10 @@ class Http(unittest.TestCase):
         for body in (b'{"schema":1,"schema":1}',b"[]" ,b" "*4097,b'{"x":NaN}'):
             self.assertEqual(self.post("/api/jobs",body)[0],400)
         self.assertEqual(self.post("/api/jobs",req(),{"Content-Type":"text/plain"})[0],400)
+        # A fully sent rejected body must receive a response, not a TCP reset.
+        for _ in range(3):
+            self.assertEqual(self.post("/api/jobs",b" "*4097)[0],400)
+            self.assertEqual(self.post("/api/jobs",req(),{"Origin":"https://evil.example"})[0],403)
         self.assertEqual(self.store.list(),[])
 
     def test_run_reopen_compare_rerun(self):
