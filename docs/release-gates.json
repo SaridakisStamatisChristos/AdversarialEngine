@@ -41,11 +41,179 @@
       "universal performance superiority"
     ],
     "license": "owner decision required before distribution; no automatic license change",
-    "release_tag": "not authorized by G1"
+    "release_tag": "Owner authorization and exact-candidate gate evidence required; candidate CI never publishes or tags."
   },
   "additional_workflows": [
     "adversarial.yml",
     "reliability.yml",
-    "packaging.yml"
-  ]
+    "packaging.yml",
+    "release-candidate.yml"
+  ],
+  "release_version": "1.0.0",
+  "required_jobs": {
+    "calibration.yml": {
+      "name": "Laboratory calibration verification",
+      "jobs": [
+        "calibration"
+      ]
+    },
+    "ci.yml": {
+      "name": "Reference engine verification",
+      "jobs": [
+        "test (ubuntu-latest, 3.11)",
+        "test (ubuntu-latest, 3.12)",
+        "test (ubuntu-latest, 3.13)",
+        "test (windows-latest, 3.11)",
+        "test (windows-latest, 3.12)",
+        "test (windows-latest, 3.13)",
+        "scale"
+      ]
+    },
+    "corpus.yml": {
+      "name": "Frozen corpus benchmark",
+      "jobs": [
+        "corpus"
+      ]
+    },
+    "defensive.yml": {
+      "name": "Fixed aggregate defensive diagnostics",
+      "jobs": [
+        "defensive"
+      ]
+    },
+    "evaluation.yml": {
+      "name": "Replicated scientific evaluation",
+      "jobs": [
+        "evaluation"
+      ]
+    },
+    "evidence-portability.yml": {
+      "name": "Evidence portability verification",
+      "jobs": [
+        "portability (ubuntu-latest, 3.11)",
+        "portability (ubuntu-latest, 3.12)",
+        "portability (ubuntu-latest, 3.13)",
+        "portability (windows-latest, 3.11)",
+        "portability (windows-latest, 3.12)",
+        "portability (windows-latest, 3.13)"
+      ]
+    },
+    "inference.yml": {
+      "name": "Statistical inference verification",
+      "jobs": [
+        "inference"
+      ]
+    },
+    "information.yml": {
+      "name": "Information theory verification",
+      "jobs": [
+        "information"
+      ]
+    },
+    "math-suite.yml": {
+      "name": "Mathematical evidence consolidation",
+      "jobs": [
+        "mathematics"
+      ]
+    },
+    "native-profile.yml": {
+      "name": "Native frozen baseline profiling",
+      "jobs": [
+        "profile"
+      ]
+    },
+    "native.yml": {
+      "name": "Native exact measurement verification",
+      "jobs": [
+        "sanitizer",
+        "native (ubuntu-latest, Debug)",
+        "native (ubuntu-latest, Release)",
+        "native (windows-latest, Debug)",
+        "native (windows-latest, Release)"
+      ]
+    },
+    "quality.yml": {
+      "name": "Aggregate measurement quality",
+      "jobs": [
+        "quality"
+      ]
+    },
+    "robust-estimation.yml": {
+      "name": "Robust estimation and mathematical bounds",
+      "jobs": [
+        "estimation"
+      ]
+    },
+    "robust-suite.yml": {
+      "name": "Robust evidence and independent crosschecks",
+      "jobs": [
+        "robust-suite"
+      ]
+    },
+    "robust.yml": {
+      "name": "Robust statistics verification",
+      "jobs": [
+        "robust"
+      ]
+    },
+    "studio.yml": {
+      "name": "Offline research studio verification",
+      "jobs": [
+        "browser",
+        "service (ubuntu-latest, 3.11)",
+        "service (ubuntu-latest, 3.12)",
+        "service (ubuntu-latest, 3.13)",
+        "service (windows-latest, 3.11)",
+        "service (windows-latest, 3.12)",
+        "service (windows-latest, 3.13)"
+      ]
+    },
+    "suite.yml": {
+      "name": "Scientific bundle verification",
+      "jobs": [
+        "suite"
+      ]
+    },
+    "adversarial.yml": {
+      "name": "Adversarial verification and targeted mutations",
+      "jobs": [
+        "mutation",
+        "properties (ubuntu-latest, 3.11)",
+        "properties (ubuntu-latest, 3.12)",
+        "properties (ubuntu-latest, 3.13)",
+        "properties (windows-latest, 3.11)",
+        "properties (windows-latest, 3.12)",
+        "properties (windows-latest, 3.13)"
+      ]
+    },
+    "reliability.yml": {
+      "name": "Offline resource and reliability assurance",
+      "jobs": [
+        "resource-profile",
+        "recovery (ubuntu-latest, 3.11)",
+        "recovery (ubuntu-latest, 3.12)",
+        "recovery (ubuntu-latest, 3.13)",
+        "recovery (windows-latest, 3.11)",
+        "recovery (windows-latest, 3.12)",
+        "recovery (windows-latest, 3.13)"
+      ]
+    },
+    "packaging.yml": {
+      "name": "Offline package installation and integrity",
+      "jobs": [
+        "package (ubuntu-latest, 3.11)",
+        "package (ubuntu-latest, 3.12)",
+        "package (ubuntu-latest, 3.13)",
+        "package (windows-latest, 3.11)",
+        "package (windows-latest, 3.12)",
+        "package (windows-latest, 3.13)"
+      ]
+    },
+    "release-candidate.yml": {
+      "name": "Release candidate integrity and compatibility",
+      "jobs": [
+        "candidate"
+      ]
+    }
+  }
 }
