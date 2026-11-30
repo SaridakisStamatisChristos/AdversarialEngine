@@ -59,6 +59,7 @@ async function poll(id){
     if(["completed","failed","cancelled"].includes(state.status)){
       j.cancel.disabled=true;active.delete(id);
       if(state.result){j.show.disabled=false;j.show.onclick=()=>renderResult(state.result);renderResult(state.result);}
+      if(state.record_id)await records();
       while($("jobs").children.length>16)$("jobs").lastElementChild.remove();
     }else setTimeout(()=>poll(id),350);
   }catch(e){j.label.textContent=j.op+" · "+e.message;j.cancel.disabled=true;active.delete(id);}
@@ -74,6 +75,36 @@ async function benchmark(){
     });
   }catch(e){notice(e.message);}
 }
+async function records(){
+  try{
+    const data=await api("/api/records");$("records").replaceChildren();
+    const selects=[$("compare-left"),$("compare-right")];const old=selects.map(s=>s.value);
+    selects.forEach(s=>s.replaceChildren());
+    for(const meta of data.records){
+      const request=JSON.parse(meta.request_json);
+      const label=request.operation+" · "+meta.backend+" · "+meta.finished_utc+" · "+meta.id.slice(0,8);
+      const row=element("div","");row.className="job";row.append(element("span",label));
+      const show=element("button","Open");show.onclick=async()=>{try{const r=await api("/api/records/"+meta.id);renderResult({...r.metadata,digest:r.metadata.data_sha256,text:r.text});}catch(e){notice(e.message);}};
+      const rerun=element("button","Rerun");rerun.onclick=async()=>{try{const r=await api("/api/rerun",JSON.stringify({id:meta.id}));jobRow(r.id,r.operation);notice("New experiment accepted.");}catch(e){notice(e.message);}};
+      row.append(show,rerun);$("records").append(row);
+      selects.forEach(s=>{const o=element("option",label);o.value=meta.id;s.append(o);});
+    }
+    if(!data.records.length)$("records").append(element("p","No completed experiments yet."));
+    selects.forEach((s,i)=>{if([...s.options].some(o=>o.value===old[i]))s.value=old[i];});
+  }catch(e){notice(e.message);}
+}
+async function compare(){
+  $("left-result").textContent="";$("right-result").textContent="";
+  try{
+    const left=$("compare-left").value,right=$("compare-right").value;
+    if(!left||!right)throw new Error("Select two saved records.");
+    const c=await api("/api/compare/"+left+"/"+right);
+    if(!c.compatible){$("compare-status").textContent="Incompatible: "+c.reason;return;}
+    const a=await api("/api/records/"+left),b=await api("/api/records/"+right);
+    $("compare-status").textContent=(c.identical?"Identical exact report bytes. ":"Different report bytes. ")+c.note;
+    $("left-result").textContent=a.text;$("right-result").textContent=b.text;
+  }catch(e){$("compare-status").textContent=e.message;}
+}
 async function init(){
   try{
     config=await api("/api/config");
@@ -84,6 +115,8 @@ async function init(){
     document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>view(b.dataset.view));
     document.querySelectorAll("[data-operation]").forEach(b=>b.onclick=()=>selectOperation(b.dataset.operation));
     $("load-benchmarks").onclick=benchmark;
+    $("refresh-records").onclick=records;$("compare").onclick=compare;
+    await records();
     $("run-form").onsubmit=async e=>{e.preventDefault();try{const op=$("operation").value;const r=await api("/api/jobs",requestBody());jobRow(r.id,op);notice("Job accepted.");}catch(error){notice(error.message);}};
   }catch(e){notice("Studio initialization failed: "+e.message);}
 }

@@ -10,6 +10,7 @@ from .contracts import JobError, SCOPE, decode, encode
 from .jobs import Jobs
 from .registry import CAPABILITIES
 from .service import Service
+from .records import Records
 
 ASSETS = Path(__file__).with_name("assets")
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,7 +24,8 @@ STATIC = {"/":("index.html","text/html; charset=utf-8"),
 class LocalServer(HTTPServer):
     allow_reuse_address = False
 
-    def __init__(self, port, jobs, native_available=False):
+    def __init__(self, port, jobs, native_available=False, records=None):
+        self.records=records
         self.jobs = jobs
         self.native_available = native_available
         self.token = secrets.token_urlsafe(32)
@@ -130,6 +132,14 @@ class Handler(BaseHTTPRequestHandler):
                 if len(data)>256*1024:
                     raise ValueError("benchmark ledger exceeds limit")
                 self.send_data(200,data,"application/json; charset=utf-8")
+            elif self.path=="/api/records" and self.server.records is not None:
+                self.reply(200,{"records":self.server.records.list()})
+            elif self.path.startswith("/api/records/") and ID.fullmatch(self.path[13:]) and self.server.records is not None:
+                meta,data=self.server.records.get(self.path[13:])
+                self.reply(200,{"metadata":meta,"text":data.decode("utf-8")})
+            elif re.fullmatch(r"/api/compare/[a-f0-9]{32}/[a-f0-9]{32}",self.path) and self.server.records is not None:
+                left,right=self.path.split("/")[-2:]
+                self.reply(200,self.server.records.compare(left,right))
             elif self.path.startswith("/api/jobs/") and ID.fullmatch(self.path[10:]):
                 snap=self.server.jobs.snapshot(self.path[10:])
                 result=snap.pop("result")
@@ -142,7 +152,9 @@ class Handler(BaseHTTPRequestHandler):
         except PermissionError:
             self.reply(403,{"error":"request forbidden"})
         except KeyError:
-            self.reply(404,{"error":"unknown job"})
+            self.reply(404,{"error":"unknown job or record"})
+        except JobError as exc:
+            self.reply(409,{"error":str(exc)})
         except (ValueError,OSError,RecursionError):
             self.reply(400,{"error":"invalid request or unavailable data"})
 
@@ -153,6 +165,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.path=="/api/jobs":
                 key=self.server.jobs.submit(data)
                 self.reply(202,{"id":key})
+            elif self.path=="/api/rerun" and self.server.records is not None and set(data)=={"id"} and type(data["id"]) is str and ID.fullmatch(data["id"]):
+                request=self.server.records.rerun_request(data["id"])
+                key=self.server.jobs.submit(request)
+                self.reply(202,{"id":key,"operation":request["operation"]})
             elif self.path=="/api/cancel" and set(data)=={"id"} and type(data["id"]) is str and ID.fullmatch(data["id"]):
                 self.reply(200,{"cancelled":self.server.jobs.cancel(data["id"])})
             else:
@@ -171,11 +187,13 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port",type=int,default=8765)
     parser.add_argument("--native-binary",type=Path)
+    parser.add_argument("--workspace",type=Path,default=Path.home()/".adversarial-engine"/"studio")
     args=parser.parse_args()
     if not 0<=args.port<=65535:
         parser.error("invalid port")
-    with Jobs(Service(args.native_binary)) as jobs:
-        with LocalServer(args.port,jobs,bool(args.native_binary and args.native_binary.is_file())) as server:
+    records=Records(args.workspace,args.native_binary)
+    with Jobs(Service(args.native_binary),records) as jobs:
+        with LocalServer(args.port,jobs,bool(args.native_binary and args.native_binary.is_file()),records) as server:
             print(server.origin,flush=True)
             try:
                 server.serve_forever()
