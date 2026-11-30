@@ -1,5 +1,5 @@
 """Local HTTP boundaries and durable experiment acceptance."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 import hashlib
 import http.client
 import json
@@ -32,6 +32,13 @@ def wait(jobs,key):
     raise AssertionError("job did not terminate")
 
 
+@contextmanager
+def test_database(path):
+    # sqlite3's transaction context is not a resource context.
+    with closing(sqlite3.connect(path)) as db, db:
+        yield db
+
+
 class Workspace(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
@@ -61,17 +68,44 @@ class Workspace(unittest.TestCase):
         self.assertTrue(reopened.compare(a,b)["identical"])
         self.assertFalse(reopened.compare(a,c)["compatible"])
         self.assertEqual(reopened.rerun_request(a),validate(req()).payload())
-        with closing(sqlite3.connect(reopened.path)) as db, db:
+        with test_database(reopened.path) as db:
             with self.assertRaises(sqlite3.IntegrityError):
                 db.execute("UPDATE records SET data=? WHERE id=?",(b"bad",a))
             with self.assertRaises(sqlite3.IntegrityError):
                 db.execute("DELETE FROM records WHERE id=?",(a,))
         # Simulate externally altered local database, outside service trust boundary.
-        with sqlite3.connect(reopened.path) as db:
+        with test_database(reopened.path) as db:
             db.execute("DROP TRIGGER immutable_update")
             db.execute("UPDATE records SET data=? WHERE id=?",(b"bad",a))
         with self.assertRaisesRegex(JobError,"integrity"):
             reopened.get(a)
+        # Windows rejects moving a database with live SQLite file handles.
+        moved = reopened.path.with_suffix(".closed-check")
+        reopened.path.rename(moved)
+        moved.rename(reopened.path)
+        self.assertTrue(reopened.path.is_file())
+
+    def test_connection_lifetime_on_success_and_failure(self):
+        for error in (False, True):
+            with test_database(self.store.path) as db:
+                db.execute("SELECT COUNT(*) FROM records").fetchone()
+            with self.assertRaises(sqlite3.ProgrammingError):
+                db.execute("SELECT 1")
+            if error:
+                with self.assertRaisesRegex(RuntimeError, "test failure"):
+                    with test_database(self.store.path) as db:
+                        raise RuntimeError("test failure")
+                with self.assertRaises(sqlite3.ProgrammingError):
+                    db.execute("SELECT 1")
+        with self.store.connection() as db:
+            db.execute("SELECT COUNT(*) FROM records").fetchone()
+        with self.assertRaises(sqlite3.ProgrammingError):
+            db.execute("SELECT 1")
+        with self.assertRaisesRegex(JobError, "database unavailable"):
+            with self.store.connection() as db:
+                db.execute("SELECT * FROM missing_table")
+        with self.assertRaises(sqlite3.ProgrammingError):
+            db.execute("SELECT 1")
 
     def test_full_workspace_fails_without_overwrite(self):
         with Jobs(Service(),self.store) as jobs:
