@@ -17,6 +17,13 @@ template<class F> void rejects(F operation) {
 int main() {
     using namespace ae;
     try {
+        bool overflow = false;
+        try {
+            Integer limit = 1;
+            limit <<= 255;
+            limit *= 2;
+        } catch (const std::overflow_error&) { overflow = true; }
+        require(overflow);
         require(Rational(0, -7).str() == "0/1");
         require(Rational(-12, -8).str() == "3/2");
         rejects([] { (void)Rational(1, 0); });

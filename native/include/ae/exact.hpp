@@ -7,7 +7,13 @@
 #include <string_view>
 
 namespace ae {
-using Integer = boost::multiprecision::cpp_int;
+// Fixed storage and checked operations. 256 magnitude bits are ample for
+// all supported grid kernels, including pairwise rational cross-products.
+using Integer = boost::multiprecision::number<
+    boost::multiprecision::cpp_int_backend<256, 256,
+        boost::multiprecision::signed_magnitude,
+        boost::multiprecision::checked, void>,
+    boost::multiprecision::et_off>;
 using Tick = std::int64_t;
 inline constexpr Tick scale = 1'000'000;
 inline constexpr Tick max_tick = 1'000'000'000'000'000'000;
