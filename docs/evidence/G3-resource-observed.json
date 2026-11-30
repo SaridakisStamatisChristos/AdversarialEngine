@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "source_commit": "d6e72aa70716ad79cf9d14383c8b1ae60bb98e2d",
+  "source_tree": "d38a26086e9cf1ae0b85845d75457c5eabf2bb43",
+  "workflow_run": 46361130364,
+  "job": 141656303749,
+  "artifact": 15350746235,
+  "artifact_archive_sha256": "1425f08739ce3443f39195d0b89f961961d1935577ad556c1dff4530a7538273",
+  "source": "Observed job log JSON records. Full environment in original artifact.",
+  "cases": [
+    {
+      "case": "reference-million",
+      "identical": true,
+      "max_child_rss_kib": 24788,
+      "max_self_rss_kib": 24788,
+      "median_wall_ns": 856210799,
+      "passed": true,
+      "trials": [
+        {
+          "bytes": 1013,
+          "case": "reference-million",
+          "self_cpu_s": 0.076504,
+          "self_peak_rss_kib": 24788,
+          "sha256": "4d7b97ab09a0ab8798ba03542a934b8d5013e2ab557faebbb77d7e74e77f9c3d",
+          "waited_child_peak_rss_kib": 24788,
+          "waited_children_cpu_s": 0.847868,
+          "wall_ns": 856944222
+        },
+        {
+          "bytes": 1013,
+          "case": "reference-million",
+          "self_cpu_s": 0.049153999999999996,
+          "self_peak_rss_kib": 23880,
+          "sha256": "4d7b97ab09a0ab8798ba03542a934b8d5013e2ab557faebbb77d7e74e77f9c3d",
+          "waited_child_peak_rss_kib": 23880,
+          "waited_children_cpu_s": 0.8492569999999999,
+          "wall_ns": 855827523
+        },
+        {
+          "bytes": 1013,
+          "case": "reference-million",
+          "self_cpu_s": 0.049180999999999996,
+          "self_peak_rss_kib": 24024,
+          "sha256": "4d7b97ab09a0ab8798ba03542a934b8d5013e2ab557faebbb77d7e74e77f9c3d",
+          "waited_child_peak_rss_kib": 24024,
+          "waited_children_cpu_s": 0.8495849999999999,
+          "wall_ns": 856210799
+        }
+      ]
+    },
+    {
+      "case": "robust-100k",
+      "identical": true,
+      "max_child_rss_kib": 0,
+      "max_self_rss_kib": 42308,
+      "median_wall_ns": 310037420,
+      "passed": true,
+      "trials": [
+        {
+          "bytes": 399,
+          "case": "robust-100k",
+          "self_cpu_s": 0.356252,
+          "self_peak_rss_kib": 42308,
+          "sha256": "e1af85825840f70e3ccb056baa69e16c104bf67c3868a445552fdf0bbab0bf34",
+          "waited_child_peak_rss_kib": 0,
+          "waited_children_cpu_s": 0,
+          "wall_ns": 310037420
+        },
+        {
+          "bytes": 399,
+          "case": "robust-100k",
+          "self_cpu_s": 0.357418,
+          "self_peak_rss_kib": 42268,
+          "sha256": "e1af85825840f70e3ccb056baa69e16c104bf67c3868a445552fdf0bbab0bf34",
+          "waited_child_peak_rss_kib": 0,
+          "waited_children_cpu_s": 0,
+          "wall_ns": 309873093
+        },
+        {
+          "bytes": 399,
+          "case": "robust-100k",
+          "self_cpu_s": 0.357278,
+          "self_peak_rss_kib": 42216,
+          "sha256": "e1af85825840f70e3ccb056baa69e16c104bf67c3868a445552fdf0bbab0bf34",
+          "waited_child_peak_rss_kib": 0,
+          "waited_children_cpu_s": 0,
+          "wall_ns": 310823740
+        }
+      ]
+    },
+    {
+      "case": "evidence-roundtrip",
+      "identical": true,
+      "max_child_rss_kib": 0,
+      "max_self_rss_kib": 24932,
+      "median_wall_ns": 19721244,
+      "passed": true,
+      "trials": [
+        {
+          "bytes": 15399,
+          "case": "evidence-roundtrip",
+          "self_cpu_s": 0.065505,
+          "self_peak_rss_kib": 24772,
+          "sha256": "3f12ddc35b524b596b39370b4b9060f91b45458f01afbed81922fc9f3ee95a07",
+          "waited_child_peak_rss_kib": 0,
+          "waited_children_cpu_s": 0,
+          "wall_ns": 27976288
+        },
+        {
+          "bytes": 15399,
+          "case": "evidence-roundtrip",
+          "self_cpu_s": 0.063418,
+          "self_peak_rss_kib": 24932,
+          "sha256": "3f12ddc35b524b596b39370b4b9060f91b45458f01afbed81922fc9f3ee95a07",
+          "waited_child_peak_rss_kib": 0,
+          "waited_children_cpu_s": 0,
+          "wall_ns": 19528399
+        },
+        {
+          "bytes": 15399,
+          "case": "evidence-roundtrip",
+          "self_cpu_s": 0.063061,
+          "self_peak_rss_kib": 24932,
+          "sha256": "3f12ddc35b524b596b39370b4b9060f91b45458f01afbed81922fc9f3ee95a07",
+          "waited_child_peak_rss_kib": 0,
+          "waited_children_cpu_s": 0,
+          "wall_ns": 19721244
+        }
+      ]
+    }
+  ]
+}

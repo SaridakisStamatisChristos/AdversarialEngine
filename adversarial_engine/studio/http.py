@@ -17,7 +17,7 @@ from .library import Library, MAX_UPLOAD, record_package
 from . import evidence
 
 ASSETS = Path(__file__).with_name("assets")
-ROOT = Path(__file__).resolve().parents[2]
+LEDGERS = Path(__file__).with_name("ledgers")
 MAX_REQUEST = 4096
 CONNECTION_IO_SECONDS = 30
 ID = re.compile(r"[a-f0-9]{32}")
@@ -173,7 +173,7 @@ class Handler(BaseHTTPRequestHandler):
         if match:
             kind,fmt=match.groups()
             name={"e4":"E4-baseline-observed.json","e5":"E5-paired-observed.json"}[kind]
-            members=evidence.load(kind,ROOT/"docs"/"evidence"/name)
+            members=evidence.load(kind,LEDGERS/name)
             raw={"portable":evidence.pack,"csv":evidence.export_csv,"html":evidence.export_html}[fmt](kind,members)
             self.send_data(200,raw,"application/octet-stream",f"{kind}-evidence."+("json" if fmt=="portable" else fmt))
             return
@@ -220,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.evidence_get()
             elif self.path=="/api/benchmarks":
                 # Trusted repository ledger, not caller-selected file.
-                path=ROOT/"docs/evidence/E5-paired-observed.json"
+                path=LEDGERS/"E5-paired-observed.json"
                 with path.open("rb") as stream:
                     data=stream.read(256*1024+1)
                 if len(data)>256*1024:

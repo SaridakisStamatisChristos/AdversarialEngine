@@ -45,6 +45,7 @@
   },
   "additional_workflows": [
     "adversarial.yml",
-    "reliability.yml"
+    "reliability.yml",
+    "packaging.yml"
   ]
 }
