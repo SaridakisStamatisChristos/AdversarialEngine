@@ -55,6 +55,57 @@ int main() {
         const std::array<Tick, 1> outside{std::numeric_limits<Tick>::min()};
         rejects([&] { (void)median(outside); });
         require(odd == std::array<Tick, 3>{9, -5, 2});
+        const std::array<Tick,4> sample{100,0,4,2};
+        require(median_absolute_deviation(sample) == Rational(2,scale));
+        require(quantile(sample,1,4) == Rational(3,2*scale));
+        require(quantile(sample,0,1) == Rational(0,1));
+        require(quantile(sample,1,1) == Rational(100,scale));
+        require(quantile(sample,2000000,4000000) == Rational(3,scale));
+        require(interquartile_range(sample) == Rational(53,2*scale));
+        require(trimmed_mean(sample,1) == Rational(3,scale));
+        require(winsorized_mean(sample,1) == Rational(3,scale));
+        require(block_means(sample,2) == std::vector<Rational>{Rational(50,scale),Rational(3,scale)});
+        require(median_of_means(sample,2) == Rational(53,2*scale));
+        require(median_retained_enclosure(sample,1) ==
+                std::pair{Rational(2,scale),Rational(4,scale)});
+        require(retained_mean_enclosure(sample,1) ==
+                std::pair{Rational(2,scale),Rational(106,3*scale)});
+        require(majority_interval(sample,0,4));
+        require(!majority_interval(sample,2,4));
+        const std::array<Tick,5> order1{0,0,9,9,9}, order2{0,9,0,9,9};
+        require(median_of_means(order1,3) == Rational(9,scale));
+        require(median_of_means(order2,3) == Rational(9,2*scale));
+        const std::array<Tick,2> extreme{-max_tick,max_tick};
+        require(median_absolute_deviation(extreme) == Rational(max_tick,scale));
+        require(interquartile_range(extreme) == Rational(max_tick,scale));
+        require(median_absolute_deviation(adjacent) == Rational(1,2*scale));
+        require(median_absolute_deviation(single) == Rational(0,1));
+        require(interquartile_range(single) == Rational(0,1));
+        require(block_means(single,1) == std::vector<Rational>{Rational(-1,scale)});
+        rejects([&] { (void)quantile(sample,1,1000001); });
+        rejects([&] { (void)quantile(sample,-1,1); });
+        rejects([&] { (void)quantile(sample,1,0); });
+        rejects([&] { (void)trimmed_mean(sample,2); });
+        rejects([&] { (void)winsorized_mean(sample,-1); });
+        rejects([&] { (void)block_means(sample,0); });
+        rejects([&] { (void)median_of_means(sample,5); });
+        rejects([&] { (void)median_retained_enclosure(sample,4); });
+        rejects([&] { (void)retained_mean_enclosure(sample,-1); });
+        rejects([&] { (void)majority_interval(sample,4,0); });
+        rejects([&] { (void)majority_interval(sample,-max_tick-1,0); });
+        require(sample == std::array<Tick,4>{100,0,4,2});
+        big.assign(max_sample,max_tick);
+        require(median_absolute_deviation(big) == Rational(0,1));
+        require(quantile(big,999999,1000000) == Rational(max_tick,scale));
+        require(interquartile_range(big) == Rational(0,1));
+        require(trimmed_mean(big,49999) == Rational(max_tick,scale));
+        require(winsorized_mean(big,49999) == Rational(max_tick,scale));
+        require(median_of_means(big,99999) == Rational(max_tick,scale));
+        require(median_retained_enclosure(big,99999) ==
+                std::pair{Rational(max_tick,scale),Rational(max_tick,scale)});
+        require(retained_mean_enclosure(big,0) ==
+                std::pair{Rational(max_tick,scale),Rational(max_tick,scale)});
+        require(majority_interval(big,max_tick,max_tick));
         std::cout << "exact contract passed\n";
         return 0;
     } catch (const std::exception& e) {
