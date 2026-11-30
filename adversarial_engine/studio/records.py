@@ -1,6 +1,7 @@
 """Append-only local completed experiment records, not an authenticity service."""
 from contextlib import contextmanager
 import hashlib
+from datetime import datetime, timedelta
 from pathlib import Path
 import platform
 import re
@@ -13,6 +14,63 @@ MAX_RECORDS=128
 MAX_BYTES=64*1024*1024
 MAX_META=16384
 ID=re.compile(r"[a-f0-9]{32}")
+DIGEST=re.compile(r"[a-f0-9]{64}")
+FIELDS=frozenset(("schema","id","request_json","fingerprint","backend","kind",
+                  "verification","backend_version","data_sha256","bytes","provenance",
+                  "submitted_utc","started_utc","finished_utc","execution_ns"))
+PROVENANCE=frozenset(("engine_version","source_sha256","python","implementation",
+                      "system","machine","native_sha256"))
+
+
+def is_digest(value):
+    return type(value) is str and DIGEST.fullmatch(value) is not None
+
+
+def valid_text(value):
+    return type(value) is str and 0<len(value)<=256
+
+
+def expected_verification(request):
+    if request.backend=="native":
+        return "exact_reference"
+    return {"bundle":"hash_consistency","math_evidence":"local_replay",
+            "robust_evidence":"local_replay"}.get(CAPABILITIES[request.operation].kind,"generated")
+
+
+def validate_metadata(key, meta):
+    if type(meta) is not dict or set(meta)!=FIELDS:
+        raise ValueError("metadata fields")
+    if type(key) is not str or not ID.fullmatch(key) or type(meta["schema"]) is not int or meta["schema"]!=1 or meta["id"]!=key:
+        raise ValueError("record schema or id")
+    if type(meta["request_json"]) is not str:
+        raise ValueError("request encoding")
+    request=validate(decode(meta["request_json"]))
+    if (meta["request_json"]!=encode(request.payload()).decode("utf-8")
+        or meta["fingerprint"]!=request.fingerprint or meta["backend"]!=request.backend
+        or meta["kind"]!=CAPABILITIES[request.operation].kind
+        or meta["verification"]!=expected_verification(request)):
+        raise ValueError("record request or verification mismatch")
+    if not is_digest(meta["data_sha256"]) or type(meta["bytes"]) is not int or not 1<=meta["bytes"]<=MAX_OUTPUT:
+        raise ValueError("record data metadata")
+    p=meta["provenance"]
+    if type(p) is not dict or set(p)!=PROVENANCE or not is_digest(p["source_sha256"]):
+        raise ValueError("provenance fields")
+    if not all(valid_text(p[k]) for k in ("engine_version","python","implementation","system","machine")):
+        raise ValueError("runtime provenance")
+    if request.backend=="native":
+        if not is_digest(p["native_sha256"]) or meta["backend_version"]!="AE1":
+            raise ValueError("native provenance")
+    elif p["native_sha256"] is not None or meta["backend_version"]!=p["engine_version"]+"/Python "+p["python"]:
+        raise ValueError("Python provenance")
+    for name in ("submitted_utc","started_utc","finished_utc"):
+        value=meta[name]
+        if not valid_text(value) or datetime.fromisoformat(value).utcoffset()!=timedelta(0):
+            raise ValueError("timestamp must be UTC")
+    # Wall-clock time can move backwards. Duration is separately monotonic.
+    ns=meta["execution_ns"]
+    if type(ns) is not str or not re.fullmatch(r"0|[1-9][0-9]{0,19}",ns):
+        raise ValueError("invalid duration")
+    return request
 
 
 def sha(raw):
@@ -71,14 +129,16 @@ class Records:
     def connection(self):
         if self.path.is_symlink():
             raise JobError("database must not be a symlink")
-        db=sqlite3.connect(self.path,timeout=2)
+        db=None
         try:
+            db=sqlite3.connect(self.path,timeout=2)
             db.execute("PRAGMA synchronous=FULL")
             yield db
         except sqlite3.Error as exc:
             raise JobError("experiment database unavailable") from exc
         finally:
-            db.close()
+            if db is not None:
+                db.close()
 
     def save(self,key,request,result,submitted,started,finished,elapsed_ns):
         if not ID.fullmatch(key) or request.fingerprint!=result.fingerprint or request.backend!=result.backend:
@@ -99,6 +159,12 @@ class Records:
               "data_sha256":result.digest,"bytes":len(result.data),"provenance":provenance,
               "submitted_utc":submitted,"started_utc":started,"finished_utc":finished,
               "execution_ns":str(elapsed_ns)}
+        try:
+            validate_metadata(key,meta)
+            if type(result.data) is not bytes or type(decode(result.data)) is not dict:
+                raise ValueError("invalid result object")
+        except (ValueError,TypeError,KeyError,RecursionError,OverflowError) as exc:
+            raise JobError("invalid record metadata or result") from exc
         raw=encode(meta)
         if len(raw)>MAX_META:
             raise JobError("metadata exceeds limit")
@@ -115,17 +181,14 @@ class Records:
             raise JobError("record metadata integrity failed")
         try:
             meta=decode(raw)
-            request=validate(decode(meta["request_json"]))
-            if (meta["schema"]!=1 or meta["id"]!=key or meta["fingerprint"]!=request.fingerprint
-                or meta["backend"]!=request.backend or meta["kind"]!=CAPABILITIES[request.operation].kind):
-                raise ValueError("identity mismatch")
-        except (ValueError,TypeError,KeyError,RecursionError) as exc:
+            validate_metadata(key,meta)
+        except (ValueError,TypeError,KeyError,RecursionError,OverflowError) as exc:
             raise JobError("record metadata invalid") from exc
         return meta
 
     def list(self):
         with self.connection() as db:
-            rows=db.execute("SELECT id,metadata,metadata_sha FROM records ORDER BY rowid DESC LIMIT ?",(MAX_RECORDS+1,)).fetchall()
+            rows=db.execute("SELECT id,CASE WHEN length(metadata)<=? THEN metadata END,metadata_sha FROM records ORDER BY rowid DESC LIMIT ?",(MAX_META,MAX_RECORDS+1)).fetchall()
         if len(rows)>MAX_RECORDS:
             raise JobError("workspace record limit exceeded")
         return [self._meta(*row) for row in rows]
@@ -134,7 +197,9 @@ class Records:
         if type(key) is not str or not ID.fullmatch(key):
             raise KeyError(key)
         with self.connection() as db:
-            row=db.execute("SELECT metadata,metadata_sha,data,data_sha FROM records WHERE id=?",(key,)).fetchone()
+            row=db.execute("SELECT CASE WHEN length(metadata)<=? THEN metadata END,metadata_sha,"
+                           "CASE WHEN length(data)<=? THEN data END,data_sha FROM records WHERE id=?",
+                           (MAX_META,MAX_OUTPUT,key)).fetchone()
         if row is None:
             raise KeyError(key)
         raw,digest,data,data_digest=row
@@ -142,6 +207,11 @@ class Records:
         if (type(data) is not bytes or not 1<=len(data)<=MAX_OUTPUT or len(data)!=meta["bytes"]
             or sha(data)!=data_digest or data_digest!=meta["data_sha256"]):
             raise JobError("record data integrity failed")
+        try:
+            if type(decode(data)) is not dict:
+                raise ValueError("record result is not an object")
+        except (ValueError,TypeError,RecursionError,OverflowError) as exc:
+            raise JobError("record data invalid") from exc
         return meta,data
 
     def rerun_request(self,key):

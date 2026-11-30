@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import hashlib
 import json
+import math
 
 SCHEMA = 1
 MAX_OUTPUT = 8 * 1024 * 1024
@@ -53,7 +54,14 @@ def decode(raw):
     def nonfinite(_):
         raise ValueError("nonfinite JSON value")
 
-    return json.loads(raw, object_pairs_hook=pairs, parse_constant=nonfinite)
+    def finite_float(value):
+        result=float(value)
+        if not math.isfinite(result):
+            raise ValueError("nonfinite JSON value")
+        return result
+
+    return json.loads(raw, object_pairs_hook=pairs, parse_constant=nonfinite,
+                      parse_float=finite_float)
 
 
 class JobError(RuntimeError):

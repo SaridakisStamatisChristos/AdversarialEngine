@@ -47,14 +47,16 @@ class Library:
     @contextmanager
     def connection(self):
         evidence.safe_path(self.path)
-        db = sqlite3.connect(self.path,timeout=2)
+        db = None
         try:
+            db = sqlite3.connect(self.path,timeout=2)
             db.execute("PRAGMA synchronous=FULL")
             yield db
         except sqlite3.Error as exc:
             raise JobError("evidence database unavailable") from exc
         finally:
-            db.close()
+            if db is not None:
+                db.close()
 
     def _validate(self,raw):
         if type(raw) is not bytes or not 1 <= len(raw) <= MAX_UPLOAD:

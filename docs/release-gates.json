@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "baseline_workflows": [
+    "calibration.yml",
+    "ci.yml",
+    "corpus.yml",
+    "defensive.yml",
+    "evaluation.yml",
+    "evidence-portability.yml",
+    "inference.yml",
+    "information.yml",
+    "math-suite.yml",
+    "native-profile.yml",
+    "native.yml",
+    "quality.yml",
+    "robust-estimation.yml",
+    "robust-suite.yml",
+    "robust.yml",
+    "studio.yml",
+    "suite.yml"
+  ],
+  "campaigns": {
+    "A": "reference contracts and million-observation scale",
+    "B": "paired research, frozen corpus and bundle integrity",
+    "C": "information, inference, quality and calibration evidence",
+    "D": "exact robust statistics and retained-sample bounds",
+    "E": "native exact arithmetic differential and paired profiling",
+    "F": "local studio, persistence, portable evidence and Chromium",
+    "G1": "architecture and trust-boundary audit, strict persisted metadata",
+    "G2": "adversarial verification and mutation/fuzz evidence",
+    "G3": "resource and reliability measurement with disclosed host",
+    "G4": "installable offline package, clean environment smoke, documentation",
+    "G5": "exact release candidate tree, all required CI jobs successful, unresolved blockers assessed, owner release approval"
+  },
+  "release_policy": {
+    "required": "all baseline and added release gates on exact candidate; inspect job results, no failed/skipped required tests",
+    "no_claims": [
+      "live-service effectiveness",
+      "hostile-local-process isolation",
+      "external evidence authenticity",
+      "universal performance superiority"
+    ],
+    "license": "owner decision required before distribution; no automatic license change",
+    "release_tag": "not authorized by G1"
+  }
+}
