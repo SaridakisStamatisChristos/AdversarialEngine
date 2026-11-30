@@ -27,9 +27,9 @@ python -m adversarial_engine.studio.http --port 8765
 
 Open the printed loopback address. Optional `--workspace` selects a local experiment database directory; `--native-binary` explicitly configures a trusted compiled native executable. Completed experiments are persisted without overwrite, can be reopened, compared when compatible, and rerun as new records. See [F2 interface](docs/CAMPAIGN_F2.md) and [F3 records](docs/CAMPAIGN_F3.md). No runtime network resources or additional dependencies.
 
-The Evidence view imports validated portable JSON evidence into a separate immutable local library, supports byte-preserving download, and exposes the frozen native timing ledgers. Saved B4/C5/D5 experiments can export their original report members and separate record metadata. See [F4 portability](docs/CAMPAIGN_F4.md) and [F5 integration](docs/CAMPAIGN_F5.md). Imports never execute experiments. Production release acceptance remains Campaign G.
+The Evidence view imports validated portable JSON evidence into a separate immutable local library, supports byte-preserving download, and exposes the frozen native timing ledgers. Saved B4/C5/D5 experiments can export their original report members and separate record metadata. See [F4 portability](docs/CAMPAIGN_F4.md) and [F5 integration](docs/CAMPAIGN_F5.md). Imports never execute experiments. Final release acceptance is tracked in [G5](docs/CAMPAIGN_G5.md).
 
-## Offline installation (G4 candidate)
+## Offline installation
 
 Build a wheel with Python 3.11+ and the pinned build tools already installed:
 
@@ -37,4 +37,8 @@ Build a wheel with Python 3.11+ and the pinned build tools already installed:
 python -m pip wheel --no-build-isolation --no-deps --no-index . -w dist
 ```
 
-Install the resulting wheel in a clean virtual environment using `python -m pip install --no-index --no-deps <wheel-file>`. Launch `ae-studio` or `python -m adversarial_engine.studio.http` from any working directory. No runtime third-party packages are required. The optional native executable is built separately and selected explicitly. See [installation and operations](docs/INSTALL.md). CI wheels are verification artifacts, not an authorized public release. The engine version and licensing remain unchanged until G5.
+Install the resulting wheel in a clean virtual environment using `python -m pip install --no-index --no-deps <wheel-file>`. Launch `ae-studio` or `python -m adversarial_engine.studio.http` from any working directory. No runtime third-party packages are required. The optional native executable is built separately and selected explicitly. See [installation and operations](docs/INSTALL.md). CI wheels are verification artifacts, not an authorized public release. Version 1.0.0 is a release candidate pending exact-head acceptance; no publication or licensing decision is implied.
+
+## Release assurance
+
+See [changelog](CHANGELOG.md), [release gate inventory](docs/release-gates.json) and [G5 acceptance protocol](docs/CAMPAIGN_G5.md). Historical benchmark/resource evidence remains under docs/evidence. CI artifacts are not an authorization to redistribute the software.
