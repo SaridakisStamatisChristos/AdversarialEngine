@@ -12,6 +12,8 @@ from .jobs import Jobs
 from .registry import CAPABILITIES
 from .service import Service
 from .records import Records
+from .library import Library, MAX_UPLOAD, record_package
+from . import evidence
 
 ASSETS = Path(__file__).with_name("assets")
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +29,7 @@ class LocalServer(HTTPServer):
 
     def __init__(self, port, jobs, native_available=False, records=None):
         self.records=records
+        self.library=Library(records.path.parent) if records is not None else None
         self.jobs = jobs
         self.native_available = native_available
         self.token = secrets.token_urlsafe(32)
@@ -48,10 +51,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self,*_):
         pass
 
-    def send_data(self,status,raw,content_type):
+    def send_data(self,status,raw,content_type,attachment=None):
         self.send_response(status)
         self.send_header("Content-Type",content_type)
         self.send_header("Content-Length",str(len(raw)))
+        if attachment is not None:
+            self.send_header("Content-Disposition",f'attachment; filename="{attachment}"')
         self.send_header("Cache-Control","no-store")
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("X-Frame-Options","DENY")
@@ -116,7 +121,67 @@ class Handler(BaseHTTPRequestHandler):
                                    for name,(lo,hi,default) in c.fields]}
                         for c in CAPABILITIES.values()]
         return {"schema":1,"scope":SCOPE,"token":self.server.token,
-                "native_available":self.server.native_available,"capabilities":capabilities}
+                "native_available":self.server.native_available,"capabilities":capabilities,
+                "evidence_available":self.server.library is not None,"evidence_max_bytes":MAX_UPLOAD}
+
+    def evidence_get(self):
+        lib = self.server.library
+        if lib is None:
+            self.reply(404,{"error":"evidence library unavailable"})
+            return
+        if self.path=="/api/evidence/list":
+            self.reply(200,{"items":lib.list()})
+            return
+        match=re.fullmatch(r"/api/evidence/item/([a-f0-9]{64})(?:/(portable|csv|html))?",self.path)
+        if match:
+            key,fmt=match.groups()
+            raw,kind,members=lib.get(key)
+            if fmt is None:
+                self.reply(200,evidence.inspect(kind,members))
+                return
+            if fmt!="portable":
+                raw={"csv":evidence.export_csv,"html":evidence.export_html}[fmt](kind,members)
+            suffix="json" if fmt=="portable" else fmt
+            self.send_data(200,raw,"application/octet-stream",f"evidence-{key}.{suffix}")
+            return
+        match=re.fullmatch(r"/api/evidence/ledger/(e4|e5)/(portable|csv|html)",self.path)
+        if match:
+            kind,fmt=match.groups()
+            name={"e4":"E4-baseline-observed.json","e5":"E5-paired-observed.json"}[kind]
+            members=evidence.load(kind,ROOT/"docs"/"evidence"/name)
+            raw={"portable":evidence.pack,"csv":evidence.export_csv,"html":evidence.export_html}[fmt](kind,members)
+            self.send_data(200,raw,"application/octet-stream",f"{kind}-evidence."+("json" if fmt=="portable" else fmt))
+            return
+        match=re.fullmatch(r"/api/evidence/record/([a-f0-9]{32})/(portable|metadata)",self.path)
+        if match:
+            key,fmt=match.groups()
+            if fmt=="portable":
+                raw=record_package(self.server.records,key)
+            else:
+                meta,_=self.server.records.get(key)
+                raw=encode(meta)
+            self.send_data(200,raw,"application/octet-stream",f"record-{key}-{fmt}.json")
+            return
+        self.reply(404,{"error":"unknown evidence route"})
+
+    def evidence_import(self):
+        if self.server.library is None:
+            self.reply(404,{"error":"evidence library unavailable"})
+            return
+        if self.single("Content-Type")!="application/json":
+            raise ValueError("JSON content type required")
+        length=self.single("Content-Length")
+        if length is None or not re.fullmatch(r"[0-9]{1,8}",length):
+            raise ValueError("invalid evidence length")
+        n=int(length)
+        if not 1<=n<=MAX_UPLOAD:
+            raise ValueError("evidence exceeds upload limit")
+        raw=self.rfile.read(n)
+        self._body_read=len(raw)
+        if len(raw)!=n:
+            raise ValueError("incomplete evidence")
+        result=self.server.library.add(raw)
+        self.reply(201 if result["created"] else 200,result)
 
     def do_GET(self):
         try:
@@ -126,6 +191,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_data(200,(ASSETS/filename).read_bytes(),mime)
             elif self.path=="/api/config":
                 self.reply(200,self.config())
+            elif self.path.startswith("/api/evidence/"):
+                self.evidence_get()
             elif self.path=="/api/benchmarks":
                 # Trusted repository ledger, not caller-selected file.
                 path=ROOT/"docs/evidence/E5-paired-observed.json"
@@ -183,6 +250,9 @@ class Handler(BaseHTTPRequestHandler):
         self._body_read = 0
         try:
             self.guard(write=True)
+            if self.path=="/api/evidence/import":
+                self.evidence_import()
+                return
             data=self.body()
             if self.path=="/api/jobs":
                 key=self.server.jobs.submit(data)

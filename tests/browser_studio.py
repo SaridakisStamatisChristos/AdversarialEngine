@@ -53,6 +53,25 @@ def main():
                     expect(page.locator("#records").get_by_role("button",name="Open")).to_have_count(2)
                     page.locator("#records").get_by_role("button",name="Open").first.click()
                     expect(page.locator("#result")).to_contain_text('"measurement_schema":1')
+                    page.get_by_role("button",name="Evidence",exact=True).click()
+                    with page.expect_download() as downloaded:
+                        page.get_by_role("link",name="E5 package",exact=True).click()
+                    original=Path(root)/"downloaded.json"
+                    downloaded.value.save_as(original)
+                    page.locator("#evidence-file").set_input_files(original)
+                    page.get_by_role("button",name="Import evidence",exact=True).click()
+                    expect(page.locator("#evidence-inspection")).to_contain_text("structural_only")
+                    expect(page.locator("#evidence-items").get_by_role("button",name="Inspect")).to_have_count(1)
+                    page.reload()
+                    page.get_by_role("button",name="Evidence",exact=True).click()
+                    page.locator("#evidence-items").get_by_role("button",name="Inspect").click()
+                    expect(page.locator("#evidence-inspection")).to_contain_text("structural_only")
+                    with page.expect_download() as reexported:
+                        page.get_by_role("link",name="Download original package",exact=True).click()
+                    copy=Path(root)/"reexported.json"
+                    reexported.value.save_as(copy)
+                    assert original.read_bytes()==copy.read_bytes()
+                    assert len(records.list())==2
                     assert not errors,errors
                     assert not external,external
                     browser.close()

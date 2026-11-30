@@ -86,7 +86,9 @@ async function records(){
       const row=element("div","");row.className="job";row.append(element("span",label));
       const show=element("button","Open");show.onclick=async()=>{try{const r=await api("/api/records/"+meta.id);renderResult({...r.metadata,digest:r.metadata.data_sha256,text:r.text});}catch(e){notice(e.message);}};
       const rerun=element("button","Rerun");rerun.onclick=async()=>{try{const r=await api("/api/rerun",JSON.stringify({id:meta.id}));jobRow(r.id,r.operation);notice("New experiment accepted.");}catch(e){notice(e.message);}};
-      row.append(show,rerun);$("records").append(row);
+      row.append(show,rerun,downloadLink("/api/evidence/record/"+meta.id+"/metadata","Metadata"));
+      if(["bundle","math_evidence","robust_evidence"].includes(meta.kind))row.append(downloadLink("/api/evidence/record/"+meta.id+"/portable","Portable evidence"));
+      $("records").append(row);
       selects.forEach(s=>{const o=element("option",label);o.value=meta.id;s.append(o);});
     }
     if(!data.records.length)$("records").append(element("p","No completed experiments yet."));
@@ -105,6 +107,45 @@ async function compare(){
     $("left-result").textContent=a.text;$("right-result").textContent=b.text;
   }catch(e){$("compare-status").textContent=e.message;}
 }
+function downloadLink(path,label){
+  const a=element("a",label);a.href=path;a.download="";a.className="download";return a;
+}
+async function evidenceList(){
+  const target=$("evidence-items");target.replaceChildren();
+  try{
+    const data=await api("/api/evidence/list");
+    for(const item of data.items){
+      const row=element("div","");row.className="job";
+      row.append(element("span",item.id.slice(0,16)+" · "+item.bytes+" bytes"));
+      const inspect=element("button","Inspect");
+      inspect.onclick=async()=>{try{
+        const result=await api("/api/evidence/item/"+item.id);
+        $("evidence-inspection").textContent=JSON.stringify(result,null,2);
+        $("evidence-exports").replaceChildren(downloadLink("/api/evidence/item/"+item.id+"/portable","Download original package"));
+        if(["e4","e5"].includes(result.kind)){
+          $("evidence-exports").append(downloadLink("/api/evidence/item/"+item.id+"/csv","Download CSV"),downloadLink("/api/evidence/item/"+item.id+"/html","Download HTML"));
+        }
+      }catch(e){notice(e.message);}};
+      row.append(inspect,downloadLink("/api/evidence/item/"+item.id+"/portable","Download package"));target.append(row);
+    }
+    if(!data.items.length)target.append(element("p","No imported evidence yet."));
+  }catch(e){notice(e.message);}
+}
+async function importEvidence(){
+  const file=$("evidence-file").files[0];
+  const button=$("import-evidence");
+  if(!file){notice("Select a portable JSON evidence file.");return;}
+  if(file.size<1||file.size>config.evidence_max_bytes){notice("Evidence exceeds the studio upload limit.");return;}
+  button.disabled=true;
+  try{
+    const result=await api("/api/evidence/import",file);
+    $("evidence-inspection").textContent=JSON.stringify(result.inspection,null,2);
+    $("evidence-exports").replaceChildren(downloadLink("/api/evidence/item/"+result.id+"/portable","Download original package"));
+    notice(result.created?"Evidence imported; no experiment was executed.":"Identical evidence already stored.");
+    await evidenceList();
+  }catch(e){notice(e.message);}
+  finally{button.disabled=false;}
+}
 async function init(){
   try{
     config=await api("/api/config");
@@ -116,6 +157,10 @@ async function init(){
     document.querySelectorAll("[data-operation]").forEach(b=>b.onclick=()=>selectOperation(b.dataset.operation));
     $("load-benchmarks").onclick=benchmark;
     $("refresh-records").onclick=records;$("compare").onclick=compare;
+    $("import-evidence").disabled=!config.evidence_available;
+    $("import-evidence").onclick=importEvidence;
+    $("refresh-evidence").onclick=evidenceList;
+    if(config.evidence_available)await evidenceList();
     await records();
     $("run-form").onsubmit=async e=>{e.preventDefault();try{const op=$("operation").value;const r=await api("/api/jobs",requestBody());jobRow(r.id,op);notice("Job accepted.");}catch(error){notice(error.message);}};
   }catch(e){notice("Studio initialization failed: "+e.message);}

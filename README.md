@@ -19,10 +19,12 @@ No runtime dependencies, GPU, accounts or network access required. The initial r
 
 See [contracts](docs/CONTRACT.md), [methodology](docs/METHODOLOGY.md), and [evidence ledger](docs/EVIDENCE.md).
 
-## Local Research Studio (F2/F3 candidate)
+## Local Research Studio
 
 ```sh
 python -m adversarial_engine.studio.http --port 8765
 ```
 
 Open the printed loopback address. Optional `--workspace` selects a local experiment database directory; `--native-binary` explicitly configures a trusted compiled native executable. Completed experiments are persisted without overwrite, can be reopened, compared when compatible, and rerun as new records. See [F2 interface](docs/CAMPAIGN_F2.md) and [F3 records](docs/CAMPAIGN_F3.md). No runtime network resources or additional dependencies.
+
+The Evidence view imports validated portable JSON evidence into a separate immutable local library, supports byte-preserving download, and exposes the frozen native timing ledgers. Saved B4/C5/D5 experiments can export their original report members and separate record metadata. See [F4 portability](docs/CAMPAIGN_F4.md) and [F5 integration](docs/CAMPAIGN_F5.md). Imports never execute experiments. Production release acceptance remains Campaign G.
