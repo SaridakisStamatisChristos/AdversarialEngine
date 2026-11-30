@@ -1,0 +1,44 @@
+name: Native exact measurement verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        config: [Debug, Release]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libboost-dev
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: vcpkg install boost-multiprecision:x64-windows
+      - if: runner.os == 'Linux'
+        run: cmake -S native -B native-build -DCMAKE_BUILD_TYPE=${{ matrix.config }}
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: cmake -S native -B native-build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows
+      - run: cmake --build native-build --config ${{ matrix.config }} --parallel 2
+      - run: ctest --test-dir native-build -C ${{ matrix.config }} --output-on-failure
+      - if: runner.os == 'Linux'
+        run: python native/tests/protocol_test.py native-build/ae_native
+      - if: runner.os == 'Windows'
+        run: python native/tests/protocol_test.py native-build/${{ matrix.config }}/ae_native.exe
+  sanitizer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libboost-dev
+      - run: cmake -S native -B native-san -DCMAKE_BUILD_TYPE=Debug -DAE_SANITIZE=ON
+      - run: cmake --build native-san --parallel 2
+      - run: ctest --test-dir native-san --output-on-failure
+      - run: python3 native/tests/protocol_test.py native-san/ae_native
