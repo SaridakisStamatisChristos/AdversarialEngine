@@ -6,3 +6,7 @@ report.html
 smoke.json
 smoke.html
 scale.json
+
+/build/
+/dist/
+/*.egg-info/
