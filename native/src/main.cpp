@@ -1,5 +1,10 @@
 #include "ae/exact.hpp"
 #include <iostream>
+#include <cstdio>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 #include <stdexcept>
 #include <vector>
 
@@ -42,6 +47,13 @@ private:
 }
 int main(int argc, char**) {
     try {
+#ifdef _WIN32
+        // Preserve wire bytes: CRLF conversion and Ctrl-Z EOF are not protocol rules.
+        if (_setmode(_fileno(stdin), _O_BINARY) == -1 ||
+            _setmode(_fileno(stdout), _O_BINARY) == -1 ||
+            _setmode(_fileno(stderr), _O_BINARY) == -1)
+            throw std::runtime_error("binary stream setup failed");
+#endif
         if (argc != 1) throw std::invalid_argument("unexpected arguments");
         Reader reader(std::cin);
         if (reader.token() != "AE1") throw std::invalid_argument("unsupported protocol");

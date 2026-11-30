@@ -21,7 +21,7 @@ class Protocol(unittest.TestCase):
                      b"AE1 mean 2 1", b"AE1 mean 1 1 extra", b"AE1 mean 1 +1",
                      b"AE1 mean 1 1000000000000000001", b"AE1 mean 1 -0",
                      b"AE1 sum 1 1", b"AE1 mean 1 " + b"9" * 100,
-                     b" " * 2_200_001, b"AE1 mean 1 1\x00"):
+                     b" " * 2_200_001, b"AE1 mean 1 1\x00", b"AE1 mean 1 1\x1a"):
             with self.subTest(data=data[:60]):
                 r = self.run_request(data)
                 self.assertEqual((r.returncode, r.stdout, r.stderr),
