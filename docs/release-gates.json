@@ -42,5 +42,8 @@
     ],
     "license": "owner decision required before distribution; no automatic license change",
     "release_tag": "not authorized by G1"
-  }
+  },
+  "additional_workflows": [
+    "adversarial.yml"
+  ]
 }
