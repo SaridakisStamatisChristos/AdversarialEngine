@@ -18,6 +18,7 @@ class Protocol(unittest.TestCase):
 
     def test_extended(self):
         cases = {
+            b"summary 2 -1 0": b"-1/2000000 -1/2000000 1/2000000 1/2000000",
             b"mad 2 -1 0": b"1/2000000",
             b"quantile 2 1 4 0 4": b"1/1000000",
             b"iqr 2 0 4": b"1/500000",
@@ -40,7 +41,7 @@ class Protocol(unittest.TestCase):
         for data in (b"", b"AE2 mean 1 1", b"AE1 mean 0", b"AE1 median 100001",
                      b"AE1 mean 2 1", b"AE1 mean 1 1 extra", b"AE1 mean 1 +1",
                      b"AE1 mean 1 1000000000000000001", b"AE1 mean 1 -0",
-                     b"AE1 sum 1 1", b"AE1 quantile 1 1 0 0",
+                     b"AE1 sum 1 1", b"AE1 summary 0", b"AE1 summary 1 0 extra", b"AE1 quantile 1 1 0 0",
                      b"AE1 trimmed_mean 1 1 0", b"AE1 block_means 1 2 0",
                      b"AE1 mean_retained 1 1 0", b"AE1 majority_interval 1 1 0 0", b"AE1 mean 1 " + b"9" * 100,
                      b" " * 2_200_001, b"AE1 mean 1 1\x00", b"AE1 mean 1 1\x1a"):

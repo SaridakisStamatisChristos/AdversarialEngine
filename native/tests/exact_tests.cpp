@@ -106,6 +106,33 @@ int main() {
         require(retained_mean_enclosure(big,0) ==
                 std::pair{Rational(max_tick,scale),Rational(max_tick,scale)});
         require(majority_interval(big,max_tick,max_tick));
+        auto check_summary = [](std::span<const Tick> xs) {
+            require(summarize_four(xs) == std::array{mean(xs),median(xs),
+                median_absolute_deviation(xs),interquartile_range(xs)});
+        };
+        check_summary(sample);
+        check_summary(single);
+        check_summary(adjacent);
+        check_summary(extreme);
+        check_summary(big);
+        rejects([] { (void)summarize_four({}); });
+        rejects([&] { (void)summarize_four(outside); });
+        // Exhaustive ordered grids, including repeated central deviations.
+        for (std::size_t n=1; n<=6; ++n) {
+            std::vector<Tick> xs(n);
+            std::size_t count = 1;
+            for (std::size_t i=0; i<n; ++i) count *= 3;
+            for (std::size_t k=0; k<count; ++k) {
+                auto code = k;
+                for (Tick& x : xs) {
+                    x = std::array<Tick,3>{-max_tick,1,max_tick}[code%3];
+                    code /= 3;
+                }
+                const auto original = xs;
+                check_summary(xs);
+                require(xs == original);
+            }
+        }
         std::cout << "exact contract passed\n";
         return 0;
     } catch (const std::exception& e) {

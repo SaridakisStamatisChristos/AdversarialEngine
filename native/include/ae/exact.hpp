@@ -1,5 +1,6 @@
 #pragma once
 #include <boost/multiprecision/cpp_int.hpp>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -36,6 +37,8 @@ private:
 [[nodiscard]] Tick parse_integer(std::string_view text);
 [[nodiscard]] Tick parse_tick(std::string_view text);
 void validate(std::span<const Tick> values);
+// Ordered result: mean, midpoint median, raw MAD, type-7 IQR.
+[[nodiscard]] std::array<Rational,4> summarize_four(std::span<const Tick> values);
 [[nodiscard]] Rational mean(std::span<const Tick> values);
 [[nodiscard]] Rational median(std::span<const Tick> values);
 [[nodiscard]] Rational median_absolute_deviation(std::span<const Tick> values);
