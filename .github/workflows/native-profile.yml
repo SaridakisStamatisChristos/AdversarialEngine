@@ -1,0 +1,25 @@
+name: Native frozen baseline profiling
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y libboost-dev
+      - run: cmake -S native -B native-profile-build -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DAE_BUILD_BENCHMARK=ON -DCMAKE_CXX_COMPILER=g++
+      - run: cmake --build native-profile-build --parallel 2
+      - run: ctest --test-dir native-profile-build --output-on-failure
+      - run: python native/bench/profile.py --bench native-profile-build/ae_kernel_bench --cli native-profile-build/ae_native --compile-commands native-profile-build/compile_commands.json --compiler g++ --output native-profile-evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-profile-evidence
+          path: native-profile-evidence/
+          if-no-files-found: error
